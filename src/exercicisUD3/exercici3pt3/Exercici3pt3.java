@@ -1,95 +1,84 @@
 
 package exercicisUD3.exercici3pt3;
 
+import java.io.*;
 import java.net.*;
 import java.util.*;
 
 public class Exercici3pt3 {
 
     static void main(String[] args) {
-        getNetworkInterfaces();
+        comprovarDireccion();
     }
 
-    static void getNetworkInterfaces() {
+    static void comprovarDireccion() {
 
         try {
             Enumeration<NetworkInterface> interfaces =
                     NetworkInterface.getNetworkInterfaces();
 
-            int total = 0;
+            boolean encontrada = false;
 
             while (interfaces.hasMoreElements()) {
 
                 NetworkInterface interfaz = interfaces.nextElement();
 
-                total++;
-
-                System.out.println("\n================================");
-                System.out.println("INTERFAZ Nº " + total);
-                System.out.println("================================");
-
-                System.out.println("Nombre: " + interfaz.getName());
-                System.out.println("Nombre descriptivo: " + interfaz.getDisplayName());
+                System.out.println("\nInterfaz: " + interfaz.getName());
                 System.out.println("Activa: " + interfaz.isUp());
                 System.out.println("Loopback: " + interfaz.isLoopback());
-                System.out.println("Virtual: " + interfaz.isVirtual());
-                System.out.println("MTU: " + interfaz.getMTU());
 
+                if (!interfaz.isUp() || interfaz.isLoopback()) {
+                    continue;
+                }
 
-                mostrarInformacion(interfaz);
+                for (InterfaceAddress info : interfaz.getInterfaceAddresses()) {
+
+                    InetAddress direccion = info.getAddress();
+
+                    System.out.println("IP: " + direccion.getHostAddress());
+                    System.out.println("Prefijo: " +
+                            info.getNetworkPrefixLength());
+
+                    if (direccion instanceof Inet4Address
+                            && info.getNetworkPrefixLength() == 24) {
+
+                        encontrada = true;
+
+                        System.out.println("\nRed encontrada: " +
+                                direccion.getHostAddress());
+
+                        byte[] bytes = direccion.getAddress();
+
+                        System.out.println("Comprobando direcciones...");
+
+                        for (int i = 1; i < 255; i++) {
+
+                            byte[] nuevaDireccion = {
+                                    bytes[0],
+                                    bytes[1],
+                                    bytes[2],
+                                    (byte) i
+                            };
+
+                            InetAddress candidato =
+                                    InetAddress.getByAddress(nuevaDireccion);
+
+                            if (candidato.isReachable(500)) {
+                                System.out.println("Accesible: " +
+                                        candidato.getHostAddress());
+                            }
+                        }
+                    }
+                }
             }
 
-            System.out.println("\n================================");
-            System.out.println("TOTAL DE INTERFACES: " + total);
-            System.out.println("================================");
-
-        } catch (SocketException se) {
-            System.out.println("[ERROR]: " + se.getMessage());
-        }
-    }
-
-    // Método para enseñar la información de la configuración IP
-    static void mostrarInformacion(NetworkInterface interfaz) {
-
-        String saltoLinea = "\n";
-
-        for (InterfaceAddress info : interfaz.getInterfaceAddresses()) {
-
-            InetAddress direccion = info.getAddress();
-
-            System.out.println("IP: " + direccion.getHostAddress() + saltoLinea);
-
-            System.out.println("Prefijo de red: /" +
-                    info.getNetworkPrefixLength() + saltoLinea);
-
-            if (direccion instanceof Inet4Address) {
-
-                System.out.println("Tipo: IPv4" + saltoLinea);
-
-                System.out.println("Mascara: " +
-                        prefijoAMascara(info.getNetworkPrefixLength()) +
-                        saltoLinea);
-
-                System.out.println("Broadcast: " +
-                        info.getBroadcast() + saltoLinea);
-
-            } else if (direccion instanceof Inet6Address) {
-
-                System.out.println("Tipo: IPv6" + saltoLinea);
-
-                System.out.println("Broadcast: No existe en IPv6." +
-                        saltoLinea);
+            if (!encontrada) {
+                System.out.println("\nNo se ha encontrado ninguna interfaz " +
+                        "activa con IPv4 y prefijo /24.");
             }
+
+        } catch (IOException e) {
+            System.out.println("[ERROR]: " + e.getMessage());
         }
-    }
-
-    static String prefijoAMascara(short prefijo) {
-
-        int mascara = prefijo == 0 ? 0 : -1 << (32 - prefijo);
-
-        return ((mascara >>> 24) & 255) + "." +
-                ((mascara >>> 16) & 255) + "." +
-                ((mascara >>> 8) & 255) + "." +
-                (mascara & 255);
     }
 }
