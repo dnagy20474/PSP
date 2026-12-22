@@ -41,9 +41,6 @@ public class Client {
                     portServidor
             );
 
-            // Enviem el packet amb el mètode .send().
-            socket.send(paquet);
-
             // Creem un buffer per emmagatzemar les dades rebudes.
             byte[] bufferResposta = new byte[1024];
 
@@ -56,48 +53,54 @@ public class Client {
             // Permetem l'enví del broadcast.
             socket.setBroadcast(true);
 
+            // Enviem el packet amb el mètode .send().
+            socket.send(paquet);
+
             // Posem un temps máxim d'un segon.
-            socket.setSoTimeout(10000);
+            socket.setSoTimeout(1000);
 
             while (true) {
-                // Restaura'm la longitud màxima del paquet.
-                paquetResposta.setLength(bufferResposta.length);
+                try {
+                    // Veiem la longitud del paquet.
+                    paquetResposta.setLength(bufferResposta.length);
 
-                // Rebem el paquet amb el mètode .receive().
-                socket.receive(paquetResposta);
+                    // Rebem el paquet de resposta.
+                    socket.receive(paquetResposta);
 
-                // Comprovem la IP i el port perquè ignori qualsevol datagrama
-                // que no venguí de la IP.
-                if (paquetResposta.getAddress().equals(dirreccioServidor)
-                        && paquetResposta.getPort() == portServidor) {
+                    if (paquetResposta.getPort() == portServidor) {
+
+                        // Passem les dades rebudes a text.
+                        String resposta = new String(
+                                paquetResposta.getData(),
+                                0,
+                                paquetResposta.getLength(),
+                                java.nio.charset.StandardCharsets.UTF_8
+                        );
+
+                        // Definim el format que esperem rebre.
+                        Pattern patSalutacio = Pattern.compile("@hola#(.+)@");
+                        Matcher m = patSalutacio.matcher(resposta);
+
+                        // Comprovem que el que hem rebut compleix el format.
+                        if (m.matches()) {
+                            // Extraíem el nom del servidor.
+                            String nomServidor = m.group(1);
+                            System.out.println("Nom del servidor: " + nomServidor);
+
+                        } else {
+                            System.out.println("La resposta del servidor no té un format vàlid.");
+                        }
+                    }
+
+                } catch (SocketTimeoutException e) {
+                    // Ha passat un segon sense rebre cap resposta.
                     break;
                 }
             }
 
-            // Passem les dades rebudes a text.
-            String resposta = new String(
-                    paquetResposta.getData(),
-                    0,
-                    paquetResposta.getLength(),
-                    java.nio.charset.StandardCharsets.UTF_8
-            );
-
-            // Definim el format que esperem rebre.
-            Pattern patSalutacio = Pattern.compile("@hola#(.+)@");
-            Matcher m = patSalutacio.matcher(resposta);
-
-            // Comprovem que el que hem rebut compleix el format.
-            if (m.matches()) {
-                // Extraíem el nom del servidor.
-                String nomServidor = m.group(1);
-                System.out.println("Nom del servidor: " + nomServidor);
-
-            } else {
-                System.out.println("La resposta del servidor no té un format vàlid.");
-            }
-
             // Tanquem el socket.
             socket.close();
+
         } catch (IOException e) {
             System.out.printf("[Error]: %s\n", e);
         }
